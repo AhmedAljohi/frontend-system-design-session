@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101c2b">
+<title>Frontend System Design · FSD vs Vertical Slice</title>
+<style>
+:root{--ink:#17212f;--muted:#647184;--paper:#f7f9fc;--line:#e3e9f1;--fsd:#2563eb;--fsd-soft:#eff5ff;--vsa:#d97706;--vsa-soft:#fff5e9;--good:#16845b;--good-soft:#eaf7f1;--bad:#c83f4d;--bad-soft:#fff0f1;--navy:#101c2b;--shadow:0 24px 70px rgba(17,31,50,.14)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#e9eef5;-webkit-font-smoothing:antialiased}
+#deck{height:100dvh;width:100vw;display:grid;place-items:center;padding:28px 28px 54px;position:relative}
+section{display:none;position:relative;width:min( calc(100vw - 56px), calc((100dvh - 82px)*16/9));height:min(calc(100dvh - 82px), calc((100vw - 56px)*9/16));aspect-ratio:16/9;background:#fff;border:1px solid rgba(15,35,60,.08);border-radius:18px;box-shadow:var(--shadow);padding:clamp(34px,4.5vw,68px);overflow:hidden;flex-direction:column;justify-content:center;gap:clamp(12px,1.7vh,22px);font-size:clamp(15px,1.42vw,21px);line-height:1.48}
+section.active{display:flex;animation:enter .28s ease-out both}@keyframes enter{from{opacity:.35;transform:translateY(8px) scale(.995)}to{opacity:1;transform:none}}
+section:before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(90deg,var(--fsd),#6ea4ff)}section.vsa:before{background:linear-gradient(90deg,var(--vsa),#ffc078)}section.dark:before{background:linear-gradient(90deg,#477fe9,#f3a34e)}
+h1,h2,h3,p,ul,ol,table,pre{margin-top:0}h1{font-size:clamp(36px,4.25vw,64px);line-height:1.08;letter-spacing:-.045em;margin-bottom:8px;font-weight:800;max-width:1050px}h2{font-size:clamp(29px,3.15vw,46px);line-height:1.12;letter-spacing:-.035em;margin-bottom:6px;font-weight:800;max-width:1100px}h3{font-size:clamp(18px,1.65vw,25px);line-height:1.2;letter-spacing:-.02em;margin-bottom:12px}p{margin-bottom:8px}b,strong{font-weight:750}ul,ol{padding-left:1.25em;margin-bottom:0}li{padding-left:.12em;margin:.34em 0}code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.88em;background:#edf2f8;color:#263d5a;border-radius:5px;padding:.12em .34em}
+.kick{font-size:clamp(11px,.95vw,14px);font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--fsd);margin:0 0 -3px}.vsa .kick{color:var(--vsa)}.dark .kick{color:#a9c8ff}
+.big{font-size:clamp(21px,2.15vw,32px);line-height:1.35;letter-spacing:-.025em;max-width:1000px}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,28px);align-items:stretch}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}.card,.bad,.good{border:1px solid var(--line);border-radius:14px;padding:clamp(16px,1.7vw,24px);background:#fff;min-width:0}.card{box-shadow:0 5px 18px rgba(24,44,70,.045)}.bad{background:var(--bad-soft);border-color:#f4d5d9}.good{background:var(--good-soft);border-color:#ccebdc}.bad h3{color:var(--bad)}.good h3{color:var(--good)}.t-fsd{color:var(--fsd)!important}.t-vsa{color:var(--vsa)!important}.t-good{color:var(--good)!important}.t-bad{color:var(--bad)!important}
+.q{border-left:5px solid var(--good);background:var(--good-soft);padding:13px 18px;border-radius:0 10px 10px 0;font-size:clamp(16px,1.45vw,21px);line-height:1.35;margin-top:4px}.fsd .q{border-left-color:var(--fsd)}.vsa .q{border-left-color:var(--vsa)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101d2b;color:#e5edf7;border:1px solid #24364b;border-radius:12px;padding:clamp(15px,1.5vw,22px);font:clamp(12px,1.12vw,16px)/1.55 "SFMono-Regular",Consolas,"Liberation Mono",monospace;tab-size:2;margin-bottom:0;max-height:58%;overflow:auto}pre b{color:#ffd27d}pre i{color:#91a6bd;font-style:normal}pre u{text-decoration-color:#ff8a8a;text-decoration-thickness:2px} .f{margin:.35em 0}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:clamp(13px,1.18vw,17px);line-height:1.38;overflow:hidden;border:1px solid var(--line);border-radius:12px;margin-bottom:0}th{background:#f0f4f9;color:#46556a;font-size:.9em;text-align:left;font-weight:800}th,td{padding:clamp(9px,.9vw,14px) clamp(10px,1vw,16px);border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}td:first-child{font-weight:600}svg{max-width:100%;max-height:100%;height:auto;align-self:center}
+.dark{background:radial-gradient(ellipse at 85% 15%,#213e68 0%,#14253a 32%,#0d1827 78%);color:#f5f8fc;border:1px solid #263d58}.dark:before{height:8px}.dark h1,.dark h2{color:#fff}.dark .big{color:#dbe7f5}.dark .card{color:var(--ink)}.dark ul{color:#e2ebf5}.dark aside{color:#9fb0c3}
+section aside{display:none!important}body.show-notes section aside{display:block!important;position:absolute;left:clamp(24px,3vw,44px);right:clamp(24px,3vw,44px);bottom:54px;background:#fff8dc;color:#55451a;border:1px solid #f0df9e;border-radius:10px;padding:12px 16px;font-size:13px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:5}body.show-notes section{padding-bottom:clamp(110px,12vh,150px)}
+#chrome{position:fixed;z-index:20;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;background:rgba(12,24,39,.96);color:#dbe5f1;font-size:12px;letter-spacing:.02em}#progress{position:absolute;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,#4e8df7,#f2a04b);transition:width .2s}#counter{font-variant-numeric:tabular-nums;color:#b9c8d9}#controls{display:flex;gap:8px;align-items:center}button{font:inherit;color:#eaf1fa;background:#23364d;border:1px solid #3a506a;border-radius:7px;padding:6px 11px;cursor:pointer}button:hover{background:#304965}button:disabled{opacity:.35;cursor:default}.hint{color:#8fa2b8;margin-left:8px}
+@media(max-width:760px){#deck{padding:8px 8px 50px}section{width:calc(100vw - 16px);height:calc(100dvh - 58px);aspect-ratio:auto;border-radius:10px;padding:24px;overflow-y:auto;justify-content:flex-start;font-size:15px}.cols,.three{grid-template-columns:1fr!important}.cols>svg{max-height:250px}h1{font-size:34px}h2{font-size:28px}pre{font-size:12px!important;max-height:none}table{font-size:12px}th,td{padding:7px}#chrome{padding:0 10px}.hint{display:none}}
+@media(prefers-reduced-motion:reduce){section.active{animation:none}}
+
+/* Code slides: show every line at once. No inner scrollbars or clipped code. */
+section.has-code pre{max-height:none!important;height:auto;overflow:visible!important;flex:0 0 auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+section.code-dense{justify-content:flex-start;padding:clamp(22px,2.7vw,40px);gap:clamp(7px,.9vh,12px)}
+section.code-dense h2{flex:0 0 auto;margin-bottom:2px}
+section.code-dense>pre{flex:0 0 auto;min-height:0;max-height:none;height:auto;font-size:clamp(9px,.88vw,12px)!important;line-height:1.12;padding:10px 13px;white-space:pre-wrap;overflow:visible}
+section.code-dense>.cols{flex:0 0 auto;min-height:0;align-items:start}
+section.code-dense>.cols>pre{height:auto;min-height:0;max-height:none;font-size:clamp(8px,.76vw,10.5px)!important;line-height:1.1;padding:9px 10px;white-space:pre-wrap;overflow:visible}
+section.code-dense>.cols>div{min-height:0}
+@media(max-width:760px){section.has-code,section.code-dense{overflow-y:auto;justify-content:flex-start}section.code-dense>pre,section.code-dense>.cols>pre{flex:none;height:auto;max-height:none;white-space:pre-wrap;overflow:visible;font-size:10px!important;line-height:1.2}}
+
+</style>
+</head>
+<body>
+<main id="deck">
+
+<section class="dark" data-visual="Dark full-bleed title. FSD in blue, Vertical Slice in orange.">
+<h1>Frontend System Design: <span style="color:#7db1ff">FSD</span> vs <span style="color:#ffb066">Vertical Slice</span></h1>
+<p class="big">Two ways to answer one question: where should this code live?</p>
+<aside>[0:00] We are not picking a winner today. By the end you should be able to explain both approaches in one sentence each, and say when you would use them.</aside>
+</section>
+
+<section data-visual="Show the question alone. Reveal the folder tree on click.">
+<p class="kick">Our example for today: an online store</p><h2>Customers can add a product to their cart. Where is that code?</h2>
+<div class="f"><pre>src/
+  components/  <b>AddToCartButton.tsx</b>   ProductCard.tsx   Header.tsx   ...
+  hooks/       <b>useAddToCart.ts</b>       useSearch.ts      useAuth.ts   ...
+  services/    <b>cartService.ts</b>        orderService.ts   ...
+  types/       <b>cart.ts</b>               product.ts        ...
+  utils/       <b>stock.ts</b>              currency.ts       ...</pre>
+<p class="big" style="margin-top:26px">One button. Five folders. FSD and VSA both fix this, in different ways.</p></div>
+<aside>[0:01] Take guesses first. Then ask: if we delete "Add to cart" tomorrow, how sure are you that you found everything?</aside>
+</section>
+
+<section data-visual="Split screen. Left, blue: a building with floors. Right, orange: a food court with separate stalls.">
+<p class="kick">The whole session in one slide</p><h2>Two ideas, two pictures</h2>
+<div class="cols"><div class="card" style="border-top:6px solid var(--fsd)"><h3 class="t-fsd" style="font-size:27px">FSD is a building with floors</h3><p style="font-size:23px">Every floor has one job. Upper floors stand on lower floors, never the other way round.</p><p style="font-size:23px"><b>First question:</b> how much does this code know about the app?</p></div>
+<div class="card" style="border-top:6px solid var(--vsa)"><h3 class="t-vsa" style="font-size:27px">VSA is a food court</h3><p style="font-size:23px">Every stall has its own counter, kitchen and menu. Close one stall and the others stay open.</p><p style="font-size:23px"><b>First question:</b> which user action does this code serve?</p></div></div>
+<div class="q">FSD organizes by <b>responsibility</b> first. VSA organizes by <b>use case</b> first.</div>
+<aside>[0:04] Come back to these two pictures all session. If people remember only one slide, it should be this one.</aside>
+</section>
+
+<section data-visual="Three equal columns with an icon each: structure, person, path.">
+<p class="kick">Part 1 · How to judge any architecture</p><h2>Three different questions</h2>
+<div class="three">
+<div class="card"><h3>Architectural quality</h3><p>Is a change contained?</p><ul><li>High cohesion, low coupling</li><li>Boundaries you can enforce</li><li>Easy to delete</li></ul></div>
+<div class="card"><h3>Developer experience</h3><p>Can people work in it?</p><ul><li>Discoverability</li><li>Mental model match</li></ul></div>
+<div class="card"><h3>Adoption</h3><p>Can we get there safely?</p><ul><li>Incremental adoption</li></ul></div>
+</div>
+<div class="q">A project can be easy to navigate and still be badly coupled.</div>
+<aside>[0:07] Four principles matter most today: cohesion and coupling, discoverability, mental model match, incremental adoption. The next four slides take one each.</aside>
+</section>
+
+<section data-visual="Bad and good code side by side, red and green headings.">
+<p class="kick">Principle 1 · Quality</p><h2>High cohesion, low coupling</h2>
+<p>Things that change together live together, and know little about everything else. So a change stays small.</p>
+<div class="cols" style="margin-top:16px">
+<div class="bad"><h3>Bad: Checkout reaches inside Cart</h3><pre>import { cartStore }
+  from '@/cart/store/cartStore'
+
+const total =
+  <u>cartStore.state._items</u>
+    .reduce(sumPrices, 0)</pre></div>
+<div class="good"><h3>Good: Checkout asks Cart</h3><pre>import { useCartTotal }
+  from '@/cart'
+
+const total = useCartTotal()</pre></div></div>
+<div class="q"><b>In review, ask:</b> if the inside of Cart changes, does Checkout break?</div>
+<aside>[0:09] In the bad version, renaming one private field in Cart breaks Checkout. Moving files into the same folder would not fix that. Changing the dependency does.</aside>
+</section>
+
+<section data-visual="Two groups of file paths. The vague one in red and the specific one in green.">
+<p class="kick">Principle 2 · Developer experience</p><h2>Discoverability</h2>
+<p>You can guess where code lives before you search. New people get productive faster and write fewer duplicates.</p>
+<div class="cols" style="margin-top:20px"><div class="bad"><h3>Bad: the name tells you nothing</h3><pre>utils/helpers.ts
+components/Modal2.tsx
+hooks/useData.ts</pre></div>
+<div class="good"><h3>Good: the path reads like a sentence</h3><pre>checkout/
+  apply-coupon/
+    CouponInput.tsx</pre></div></div>
+<div class="q"><b>In review, ask:</b> would someone who joined today find this without asking?</div>
+<aside>[0:12] Ask a junior: "the coupon input has a bug, where do you look?" Try it with both versions.</aside>
+</section>
+
+<section data-visual="Two folder trees. Left labelled by file type, right labelled by what the store does.">
+<p class="kick">Principle 3 · Developer experience</p><h2>Mental model match</h2>
+<p>Folders use the same words as the product. The customer says "my cart", so the code says <code>cart</code>.</p>
+<div class="cols" style="margin-top:20px"><div class="bad"><h3>Technical types: what the file is</h3><pre>src/
+  components/
+  hooks/
+  services/
+  types/</pre></div><div class="good"><h3>Business: what the store does</h3><pre>src/
+  catalog/
+  cart/
+  checkout/
+  orders/</pre></div></div>
+<div class="q"><b>In review, ask:</b> would a product manager recognize these folder names?</div>
+<aside>[0:15] The left tree could be any app in the world. The right tree can only be a store.</aside>
+</section>
+
+<section data-visual="Three-step path: one area, one public API, one lint rule. Every step is a safe place to stop.">
+<p class="kick">Principle 4 · Adoption</p><h2>Incremental adoption</h2>
+<p>You can start with one area while the rest keeps working. The store has to keep selling while you improve it.</p>
+<div class="cols" style="margin-top:20px"><div class="card bad"><h3>Bad: the big rewrite</h3><p>"No new features for three months. We're restructuring everything."</p></div><div class="card good"><h3>Good: one area at a time</h3><p>Move Cart. Give it a public API. Add a lint rule. Learn from it, then move Checkout.</p></div></div>
+<div class="q"><b>In review, ask:</b> if we stop after this PR, is the project still in a good state?</div>
+<aside>[0:18] Both FSD and VSA can be adopted this way. Neither needs a rewrite.</aside>
+</section>
+
+<section class="fsd" data-visual="Building with six floors, from Shared at the ground to App on the roof. Each floor is labelled with its job.">
+<p class="kick">Part 2A · Feature-Sliced Design</p><h2>What is FSD?</h2>
+<div class="cols" style="grid-template-columns:1.1fr 1fr"><div><p class="big">A <b>standard set of layers</b> for frontend apps, where code may only depend on the layers <b>below</b> it.</p><p>Like a building:</p><ul><li>The ground floor supports everything.</li><li>The higher you go, the more specific the floor.</li><li>You can renovate the top floor without touching the ones below.</li></ul><div class="q">Same floors in every FSD project, so you already know your way around the next one.</div></div>
+<svg viewBox="0 0 520 480" width="520" height="480"><g stroke="#fff" stroke-width="4"><rect x="130" y="10" width="260" height="70" fill="#0b3d91"/><rect x="110" y="84" width="300" height="70" fill="#1450b5"/><rect x="90" y="158" width="340" height="70" fill="#1f6feb"/><rect x="70" y="232" width="380" height="70" fill="#4a8df0"/><rect x="50" y="306" width="420" height="70" fill="#2f5f9e"/><rect x="30" y="380" width="460" height="80" fill="#4b5b6d"/></g><g fill="#fff" text-anchor="middle" font-size="20" font-weight="700"><text x="260" y="52">App: starts everything</text><text x="260" y="126">Pages: full screens</text><text x="260" y="200">Widgets: big blocks</text><text x="260" y="274">Features: user actions</text><text x="260" y="348">Entities: business things</text><text x="260" y="427">Shared: generic tools</text></g></svg></div>
+<aside>[0:20] Say the definition slowly, twice. FSD is a public methodology with its own documentation and linter, not something we invented.</aside>
+</section>
+
+<section class="fsd" data-visual="One long file path split into three coloured parts with an arrow to each meaning.">
+<p class="kick">Feature-Sliced Design</p><h2>Three words to remember: layer, slice, segment</h2>
+<pre style="font-size:33px;text-align:center;padding:24px">features / <b>add-to-cart</b> / ui / AddToCartButton.tsx</pre>
+<div class="three" style="margin-top:26px"><div class="card"><h3 class="t-fsd">1. Layer: <code>features</code></h3><p><b>Which floor?</b></p><p>How much responsibility this code has.</p></div><div class="card"><h3 class="t-fsd">2. Slice: <code>add-to-cart</code></h3><p><b>Which room?</b></p><p>Which part of the business it belongs to.</p></div><div class="card"><h3 class="t-fsd">3. Segment: <code>ui</code></h3><p><b>Which shelf?</b></p><p>What it's for: <code>ui</code>, <code>api</code>, <code>model</code>, <code>lib</code> or <code>config</code>.</p></div></div>
+<div class="q">Read it aloud: "the UI, of adding to cart, which is a user action".</div>
+<aside>[0:22] model means state, types and business rules. App and Shared are the exception: they have segments but no slices, because they don't belong to one business area.</aside>
+</section>
+
+<section class="fsd" data-visual="Six-row table from App to Shared, with a small store icon for each example.">
+<p class="kick">Feature-Sliced Design</p><h2>The six layers in an online store</h2>
+<table><tr><th>Layer</th><th>What it holds</th><th>In our store</th></tr>
+<tr><td><b>App</b></td><td>Everything that starts the app</td><td>Router, providers, global styles</td></tr>
+<tr><td><b>Pages</b></td><td>Full screens</td><td>Product page, checkout page</td></tr>
+<tr><td><b>Widgets</b></td><td>Large blocks that work on their own</td><td>Site header, product grid</td></tr>
+<tr><td><b>Features</b></td><td>Actions a user takes, reused</td><td><b>Add</b> to cart, <b>save</b> to wishlist</td></tr>
+<tr><td><b>Entities</b></td><td>Things the business talks about</td><td>Product, cart, customer</td></tr>
+<tr><td><b>Shared</b></td><td>Tools that know nothing about a store</td><td>Button, date formatter, HTTP client</td></tr></table>
+<div class="q">Easy trick: entities are <b>nouns</b>, features are <b>verbs</b>.</div>
+<aside>[0:25] You don't need all six. Most projects start with App, Pages and Shared. There was a seventh layer, Processes, but it's deprecated.</aside>
+</section>
+
+<section class="fsd" data-visual="Wireframe of a product page. Outline each part and label it with its FSD layer: header = widget, product info = entity, add to cart = feature, button = shared, whole screen = page.">
+<p class="kick">Feature-Sliced Design</p><h2>See the layers on a real screen</h2>
+<svg viewBox="0 0 1160 530" width="1160" height="530"><rect x="20" y="8" width="760" height="510" rx="12" fill="#f7faff" stroke="#1450b5" stroke-width="4"/>
+<rect x="45" y="32" width="710" height="70" rx="8" fill="#fff" stroke="#1f6feb" stroke-width="3"/><rect x="45" y="125" width="300" height="260" rx="8" fill="#dfe7f0"/><rect x="370" y="125" width="385" height="150" rx="8" fill="#fff" stroke="#2f5f9e" stroke-width="3"/><rect x="370" y="295" width="385" height="90" rx="8" fill="#fff" stroke="#d9730d" stroke-width="3"/><rect x="390" y="315" width="190" height="50" rx="8" fill="#14202e"/><rect x="45" y="408" width="710" height="90" rx="8" fill="#fff" stroke="#9aa8b7" stroke-width="2" stroke-dasharray="7 5"/>
+<g font-size="20" fill="#14202e"><text x="65" y="74" font-weight="700">MyStore</text><text x="300" y="74" fill="#5a6878">Search...</text><text x="660" y="74">Cart (2)</text><text x="195" y="262" text-anchor="middle" fill="#5a6878">Photo</text><text x="390" y="170" font-size="26" font-weight="700">Running shoes</text><text x="390" y="208" font-size="23">$89.00</text><text x="390" y="246" fill="#1a7f4b">In stock</text><text x="485" y="346" text-anchor="middle" fill="#fff" font-weight="700">Add to cart</text><text x="65" y="460">Size guide, shown on this page only</text></g>
+<g font-size="21" font-weight="700"><text x="825" y="40" fill="#1450b5">pages/product</text><text x="825" y="88" fill="#1f6feb">widgets/header</text><text x="825" y="205" fill="#2f5f9e">entities/product</text><text x="825" y="335" fill="#d9730d">features/add-to-cart</text><text x="825" y="372" fill="#14202e">shared/ui/button</text><text x="825" y="460" fill="#5a6878">stays in pages/product</text></g>
+<g stroke-width="2.5" fill="none"><path d="M780 33H815" stroke="#1450b5"/><path d="M755 80H815" stroke="#1f6feb"/><path d="M755 198H815" stroke="#2f5f9e"/><path d="M755 328H815" stroke="#d9730d"/><path d="M580 365H815" stroke="#14202e"/><path d="M755 453H815" stroke="#9aa8b7"/></g></svg>
+<aside>[0:28] Build this up by pointing. The size guide is the important one: it's used once, so it stays inside the page. Not everything needs its own slice.</aside>
+</section>
+
+<section class="fsd" data-visual="Decision flow from top to bottom. Each question has a yes arrow to a layer.">
+<p class="kick">Feature-Sliced Design</p><h2>Which layer? Ask from the top, stop at the first yes</h2>
+<table><tr><th>Question</th><th>Yes means</th><th>Example</th></tr>
+<tr><td>1. Does it start or configure the whole app?</td><td><b class="t-fsd">App</b></td><td>Router</td></tr>
+<tr><td>2. Could it work in an app that isn't a store?</td><td><b class="t-fsd">Shared</b></td><td>Button</td></tr>
+<tr><td>3. Is it a full screen, or used on only one screen?</td><td><b class="t-fsd">Pages</b></td><td>Size guide</td></tr>
+<tr><td>4. Is it a business thing (a noun)?</td><td><b class="t-fsd">Entities</b></td><td>Product price</td></tr>
+<tr><td>5. Is it a user action, reused on several pages (a verb)?</td><td><b class="t-fsd">Features</b></td><td>Add to cart</td></tr>
+<tr><td>6. Is it a large block that combines those?</td><td><b class="t-fsd">Widgets</b></td><td>Site header</td></tr></table>
+<div class="q">Not sure? Keep it in the page. Move it down when a second page needs it.</div>
+<aside>[0:31] This is our teaching shortcut, not an official FSD flowchart. The "used on one screen stays in the page" idea does come from the FSD docs.</aside>
+</section>
+
+<section class="fsd" data-visual="Folder tree on the left, three short callouts on the right.">
+<p class="kick">Feature-Sliced Design</p><h2>What the project looks like</h2>
+<div class="cols" style="grid-template-columns:1.25fr 1fr"><pre>src/
+  app/        router, providers
+  pages/
+    product/      ui/  api/
+    checkout/     ui/  api/  model/
+  widgets/
+    header/       ui/
+  features/
+    <b>add-to-cart/  ui/  api/  index.ts</b>
+    save-to-wishlist/
+  entities/
+    product/      ui/  model/  index.ts
+    cart/         api/ model/  index.ts
+  shared/
+    ui/  api/  lib/  config/</pre>
+<div><div class="card"><h3>Top level never changes</h3><p>Any FSD developer knows these names.</p></div><div class="card" style="margin-top:14px"><h3>Second level is your business</h3><p>Product, cart, checkout.</p></div><div class="card" style="margin-top:14px"><h3>Third level is the purpose</h3><p>Screen, request or rule.</p></div></div></div>
+<aside>[0:34] Ask someone to find where the stock rule lives. Answer: entities/product/model, because it's a fact about a product.</aside>
+</section>
+
+<section class="fsd" data-visual="Vertical layer stack. Green arrow down (allowed), red arrow up (forbidden).">
+<p class="kick">Feature-Sliced Design</p><h2>The one rule: imports only go down</h2>
+<div class="cols"><svg viewBox="0 0 560 500" width="560" height="500"><defs><marker id="g2" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5z" fill="#1a7f4b"/></marker><marker id="r2" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5z" fill="#cf2f3f"/></marker></defs>
+<g fill="#eaf2ff" stroke="#1f6feb" stroke-width="2"><rect x="110" y="10" width="330" height="60" rx="8"/><rect x="110" y="92" width="330" height="60" rx="8"/><rect x="110" y="174" width="330" height="60" rx="8"/><rect x="110" y="256" width="330" height="60" rx="8"/><rect x="110" y="338" width="330" height="60" rx="8"/><rect x="110" y="420" width="330" height="60" rx="8"/></g>
+<g font-size="22" font-weight="600" text-anchor="middle" fill="#14202e"><text x="275" y="48">App</text><text x="275" y="130">Pages</text><text x="275" y="212">Widgets</text><text x="275" y="294">Features</text><text x="275" y="376">Entities</text><text x="275" y="458">Shared</text></g>
+<path d="M75 40L75 450" stroke="#1a7f4b" stroke-width="5" marker-end="url(#g2)"/><path d="M475 286L475 124" stroke="#cf2f3f" stroke-width="5" marker-end="url(#r2)"/><text x="50" y="245" font-size="19" fill="#1a7f4b" transform="rotate(-90 50 245)" text-anchor="middle">allowed</text><text x="500" y="205" font-size="19" fill="#cf2f3f" transform="rotate(90 500 205)" text-anchor="middle">forbidden</text></svg>
+<div><p><b class="t-good">Yes:</b> the product page uses "Add to cart".</p><p><b class="t-good">Yes:</b> "Add to cart" uses the product's stock rule.</p><p><b class="t-bad">No:</b> Product imports "Add to cart".</p><p><b class="t-bad">No:</b> "Add to cart" imports "Save to wishlist". They're neighbours on the same floor.</p><div class="q">Why it helps: if you change a feature, only the layers above can be affected.</div></div></div>
+<aside>[0:36] A product exists even if nobody can buy it. That's why Product must not know about Add to cart. Give people a second to think about that.</aside>
+</section>
+
+<section class="fsd" data-visual="A slice drawn as a room with one door labelled index.ts. Neighbouring rooms connect only through the floor above.">
+<p class="kick">Feature-Sliced Design</p><h2>Public API: every slice has one door</h2>
+<div class="cols"><div><h3>The door</h3><pre><i>// features/add-to-cart/index.ts</i>
+export { AddToCartButton }
+  from './ui/AddToCartButton'</pre><p style="margin-top:14px">Others import from <code>@/features/add-to-cart</code>. Everything else is private, so you can change it safely.</p><p>Avoid <code>export *</code>. It leaves every door open.</p></div>
+<div><h3>When two slices need each other</h3><ol><li><b>Combine them above.</b> The product page shows both "Add to cart" and "Save to wishlist".</li><li><b>Move the common part down.</b> Both need the stock rule, so it lives in Product.</li><li><b>Entities only:</b> a cart contains products, so FSD allows a special, visible door called <code>@x</code>. Use it rarely.</li></ol></div></div>
+<aside>[0:38] Options 1 and 2 solve most cases. The @x example would be entities/product/@x/cart: a door in Product made just for Cart.</aside>
+</section>
+
+<section class="fsd" data-visual="Four connected boxes: page, feature, entity, shared. An arrow goes down through them.">
+<p class="kick">FSD example · 1 of 2</p><h2>Build "Add to cart" with FSD</h2>
+<p>The customer clicks a button. If the product is in stock, it goes into the cart.</p>
+<pre style="margin-top:12px"><b>pages/product/</b>
+  ui/ProductPage.tsx            <i>puts everything on the screen</i>
+<b>features/add-to-cart/</b>
+  ui/AddToCartButton.tsx        <i>the action</i>
+  api/useAddToCart.ts           <i>the request</i>
+  index.ts                      <i>the door</i>
+<b>entities/product/</b>
+  model/isInStock.ts            <i>a fact about products</i>
+  ui/ProductInfo.tsx            <i>how a product looks</i>
+  index.ts
+<b>shared/ui/button/</b>              <i>knows nothing about stores</i></pre>
+<div class="q">Each piece sits on the floor that matches its job.</div>
+<aside>[0:40] Walk from top to bottom and say one sentence per folder. This is the same feature we'll build with VSA later.</aside>
+</section>
+
+<section class="fsd" data-visual="Three code blocks stacked in layer order. Highlight the import lines.">
+<p class="kick">FSD example · 2 of 2</p><h2>The code: follow the imports down</h2>
+<pre style="font-size:15px;line-height:1.38"><i>// entities/product/model/isInStock.ts</i>
+export const isInStock = (product: Product) => product.stock > 0
+
+<i>// features/add-to-cart/ui/AddToCartButton.tsx</i>
+<b>import { isInStock, type Product } from '@/entities/product'
+import { Button } from '@/shared/ui/button'</b>
+import { useAddToCart } from '../api/useAddToCart'
+
+export const AddToCartButton = ({ product }: { product: Product }) => {
+  const { mutate, isPending } = useAddToCart()
+  const available = isInStock(product)
+  return (
+    &lt;Button disabled={!available || isPending} onClick={() => mutate(product.id)}&gt;
+      {available ? 'Add to cart' : 'Sold out'}
+    &lt;/Button&gt;
+  )
+}
+
+<i>// pages/product/ui/ProductPage.tsx</i>
+<b>import { AddToCartButton } from '@/features/add-to-cart'
+import { ProductInfo, type Product } from '@/entities/product'</b>
+
+export const ProductPage = ({ product }: { product: Product }) => (
+  &lt;&gt;&lt;ProductInfo product={product} /&gt;&lt;AddToCartButton product={product} /&gt;&lt;/&gt;
+)</pre>
+<aside>[0:42] The highlighted imports all point down: page to feature, feature to entity, feature to shared. Any other page can reuse the button in one line. Simplified for teaching, with no error handling.</aside>
+</section>
+
+<section class="fsd" data-visual="Balance scale: gains on the left, costs on the right.">
+<p class="kick">Feature-Sliced Design</p><h2>What you gain, what you pay</h2>
+<div class="cols"><div class="card good"><h3>You gain</h3><ul><li>A structure everyone can learn once</li><li>One clear direction for dependencies</li><li>Safe reuse across pages</li></ul></div><div class="card bad"><h3>You pay</h3><ul><li>Time to learn the layers</li><li>"Is this a feature or an entity?" discussions</li><li>One change can touch several layers</li></ul></div></div>
+<div class="q">Folders don't enforce rules. A linter does. FSD has its own, called Steiger.</div>
+<aside>[0:44] Quick check before moving on: ask someone to explain FSD in one sentence. Expected: standard layers, and imports only go down.</aside>
+</section>
+
+<section class="vsa" data-visual="Three food stalls side by side. Each has its own counter, kitchen and menu. Orange.">
+<p class="kick">Part 2B · Vertical Slice Architecture</p><h2>What is VSA?</h2>
+<div class="cols" style="grid-template-columns:1.1fr 1fr"><div><p class="big">Put <b>everything one user action needs</b> in one place, and keep it <b>independent</b> from other actions.</p><p>Like a food court:</p><ul><li>Each stall has its own counter, kitchen and menu.</li><li>The pizza stall can change its oven without asking the sushi stall.</li><li>They share only the basics: tables, water, electricity.</li></ul><div class="q">You open one folder and see the whole feature.</div></div>
+<svg viewBox="0 0 520 450" width="520" height="450"><g fill="#fff4e8" stroke="#d9730d" stroke-width="3"><rect x="10" y="40" width="155" height="300" rx="10"/><rect x="182" y="40" width="155" height="300" rx="10"/><rect x="354" y="40" width="155" height="300" rx="10"/></g><g fill="#d9730d"><rect x="10" y="40" width="155" height="56" rx="10"/><rect x="182" y="40" width="155" height="56" rx="10"/><rect x="354" y="40" width="155" height="56" rx="10"/></g><g fill="#fff" font-size="18" font-weight="700" text-anchor="middle"><text x="87" y="75">Add to cart</text><text x="259" y="75">Apply coupon</text><text x="431" y="75">Place order</text></g><g fill="#14202e" font-size="19" text-anchor="middle"><text x="87" y="145">Screen</text><text x="87" y="195">Rules</text><text x="87" y="245">Request</text><text x="87" y="295">Tests</text><text x="259" y="145">Screen</text><text x="259" y="195">Rules</text><text x="259" y="245">Request</text><text x="259" y="295">Tests</text><text x="431" y="145">Screen</text><text x="431" y="195">Rules</text><text x="431" y="245">Request</text><text x="431" y="295">Tests</text></g><rect x="10" y="362" width="499" height="62" rx="10" fill="#4b5b6d"/><text x="259" y="400" fill="#fff" font-size="19" font-weight="700" text-anchor="middle">Shared basics: buttons, HTTP client</text></svg></div>
+<aside>[0:45] Repeat the definition. Then ask what the tables and electricity are in our store. Answer: the design system and the HTTP client.</aside>
+</section>
+
+<section class="vsa" data-visual="Two cakes. Left cut in horizontal layers, right cut in vertical slices.">
+<p class="kick">Vertical Slice Architecture</p><h2>Why "vertical"? Think of cutting a cake</h2>
+<svg viewBox="0 0 1160 390" width="1160" height="390"><g stroke="#fff" stroke-width="5"><rect x="40" y="40" width="460" height="68" fill="#8fa3b8"/><rect x="40" y="108" width="460" height="68" fill="#a9b8c8"/><rect x="40" y="176" width="460" height="68" fill="#8fa3b8"/><rect x="40" y="244" width="460" height="68" fill="#a9b8c8"/><rect x="660" y="40" width="153" height="272" fill="#d9730d"/><rect x="813" y="40" width="153" height="272" fill="#eb8f35"/><rect x="966" y="40" width="153" height="272" fill="#d9730d"/></g><g font-size="21" font-weight="700" text-anchor="middle" fill="#14202e"><text x="270" y="82">All components</text><text x="270" y="150">All hooks</text><text x="270" y="218">All services</text><text x="270" y="286">All types</text></g><g font-size="20" font-weight="700" text-anchor="middle" fill="#fff"><text x="736" y="170">Add</text><text x="736" y="196">to cart</text><text x="889" y="170">Apply</text><text x="889" y="196">coupon</text><text x="1042" y="170">Place</text><text x="1042" y="196">order</text></g><g font-size="22" text-anchor="middle"><text x="270" y="355" fill="#cf2f3f">Horizontal: one feature touches every layer</text><text x="889" y="355" fill="#1a7f4b">Vertical: one feature is one piece</text></g></svg>
+<div class="q">"Minimize coupling between slices, and maximize coupling in a slice." Jimmy Bogard, 2018</div>
+<aside>[0:47] When you eat cake, you want a slice with all the layers, not a plate of only cream. VSA started with server requests on the backend. There's no official frontend standard, so what we show is a common way to apply the idea.</aside>
+</section>
+
+<section class="vsa" data-visual="One folder opened up, with an arrow from each file to its job.">
+<p class="kick">Vertical Slice Architecture</p><h2>Inside one slice</h2>
+<pre style="font-size:21px">features/cart/<b>add-to-cart/</b>
+  AddToCart.tsx           <i>what the customer sees</i>
+  useAddToCart.ts         <i>what happens on click</i>
+  addToCart.rules.ts      <i>when it's allowed</i>
+  addToCart.api.ts        <i>how we call the server</i>
+  AddToCart.test.tsx      <i>proof that it works</i></pre>
+<div class="cols" style="margin-top:22px"><div class="card"><h3>Need to change it?</h3><p>Open one folder.</p></div><div class="card"><h3>Need to remove it?</h3><p>Delete the folder, then its export and where it's used.</p></div></div>
+<div class="q">A small slice can be one file. Add files only when it needs them.</div>
+<aside>[0:49] Compare with the hook slide: same five parts, but now they're together.</aside>
+</section>
+
+<section class="vsa" data-visual="Customer journey from left to right. Each step becomes an orange folder.">
+<p class="kick">Vertical Slice Architecture</p><h2>How do you find the slices? Follow the customer</h2>
+<table><tr><th>The customer says...</th><th>Area</th><th>Slice</th></tr>
+<tr><td>"I'm looking for running shoes"</td><td><code>catalog</code></td><td><code>search-products</code></td></tr>
+<tr><td>"Show me this one"</td><td><code>catalog</code></td><td><code>view-product</code></td></tr>
+<tr><td>"I'll take it"</td><td><code>cart</code></td><td><code>add-to-cart</code></td></tr>
+<tr><td>"I have a discount code"</td><td><code>checkout</code></td><td><code>apply-coupon</code></td></tr>
+<tr><td>"Here's my card"</td><td><code>checkout</code></td><td><code>place-order</code></td></tr></table>
+<div class="q">If you can say "the customer can ...", you've probably found a slice.</div>
+<aside>[0:51] Ask the room for two more. Good answers: track an order, return an item, write a review.</aside>
+</section>
+
+<section class="vsa" data-visual="Folder tree on the left with add-to-cart highlighted, three callouts on the right.">
+<p class="kick">Vertical Slice Architecture</p><h2>What the project looks like</h2>
+<div class="cols" style="grid-template-columns:1.25fr 1fr"><pre>src/
+  app/            router, providers
+  features/
+    catalog/
+      search-products/
+      view-product/
+      index.ts
+    cart/
+      <b>add-to-cart/</b>
+      change-quantity/
+      index.ts
+    checkout/
+      apply-coupon/
+      place-order/
+      index.ts
+  shared/         ui, http, lib</pre>
+<div><div class="card"><h3>First level: the business area</h3><p>Catalog, cart, checkout.</p></div><div class="card" style="margin-top:14px"><h3>Second level: the user action</h3><p>Add, apply, place.</p></div><div class="card" style="margin-top:14px"><h3><code>index.ts</code>: the area's door</h3><p>Other areas come in only through here.</p></div></div></div>
+<aside>[0:53] Read the folders aloud. They describe what the store does, without opening a file.</aside>
+</section>
+
+<section class="vsa" data-visual="Ladder with four steps, the preferred option at the top.">
+<p class="kick">Vertical Slice Architecture</p><h2>How do slices talk to each other?</h2>
+<table><tr><th>Try in this order</th><th>In our store</th></tr><tr><td><b>1. A parent combines them</b></td><td>The product page places <code>&lt;AddToCart /&gt;</code> next to the photo</td></tr><tr><td><b>2. Through the public door</b></td><td>Checkout imports <code>useCartTotal</code> from <code>@/features/cart</code></td></tr><tr><td><b>3. Through server data</b></td><td>After adding, the cart data refreshes and the header shows (3)</td></tr><tr><td><b>4. Through an event</b></td><td>"Order placed" is announced, and analytics listens</td></tr></table>
+<div class="q">Never reach into another area's private files. That's walking into another stall's kitchen.</div>
+<aside>[0:55] Events look the cleanest, but they hide who depends on whom. Use them last.</aside>
+</section>
+
+<section class="vsa" data-visual="One orange box with all the files inside. A thin line leads to the product page that uses it.">
+<p class="kick">VSA example · 1 of 2</p><h2>Build the same "Add to cart" with VSA</h2>
+<p>Same behaviour: the customer clicks, and if the product is in stock it goes into the cart.</p>
+<pre style="margin-top:12px"><b>features/cart/add-to-cart/</b>         <i>the whole action</i>
+  AddToCart.tsx                    <i>button</i>
+  useAddToCart.ts                  <i>send, then refresh the cart</i>
+  addToCart.rules.ts               <i>in stock?</i>
+  addToCart.api.ts                 <i>request</i>
+  AddToCart.test.tsx
+<b>features/cart/index.ts</b>             <i>the door: exports AddToCart</i>
+
+<b>features/catalog/view-product/</b>
+  ProductPage.tsx                  <i>uses AddToCart from the door</i></pre>
+<div class="q">The stock rule lives with the action that needs it, not in a central Product folder.</div>
+<aside>[0:57] That last line is the real difference from FSD. In FSD, stock is a fact about the product. In VSA, "can I add this?" is part of adding.</aside>
+</section>
+
+<section class="vsa" data-visual="Rules and hook on the left, component and page on the right.">
+<p class="kick">VSA example · 2 of 2</p><h2>The code: everything is next door</h2>
+<div class="cols" style="gap:18px"><pre style="font-size:14.5px;line-height:1.4"><i>// add-to-cart/addToCart.rules.ts</i>
+export type CartItem = {
+  id: string
+  stock: number
+}
+export const canAdd =
+  (item: CartItem) => item.stock > 0
+
+<i>// add-to-cart/useAddToCart.ts</i>
+import { useMutation, useQueryClient }
+  from '@tanstack/react-query'
+<b>import { postCartItem }
+  from './addToCart.api'</b>
+
+export const useAddToCart = () => {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: postCartItem,
+    onSuccess: () =>
+      client.invalidateQueries(
+        { queryKey: ['cart'] }),
+  })
+}</pre>
+<pre style="font-size:14.5px;line-height:1.4"><i>// add-to-cart/AddToCart.tsx</i>
+import { Button } from '@/shared/ui/button'
+<b>import { canAdd, type CartItem }
+  from './addToCart.rules'
+import { useAddToCart }
+  from './useAddToCart'</b>
+
+export const AddToCart = (
+  { item }: { item: CartItem }
+) => {
+  const { mutate, isPending } =
+    useAddToCart()
+  const available = canAdd(item)
+  return (
+    &lt;Button
+      disabled={!available || isPending}
+      onClick={() => mutate(item.id)}&gt;
+      {available
+        ? 'Add to cart' : 'Sold out'}
+    &lt;/Button&gt;
+  )
+}</pre></div>
+<aside>[0:59] Two things to notice. The highlighted imports all start with "./". And CartItem has only the two fields this action needs, not the full product. Refreshing the cart data is what updates the number in the header. Simplified for teaching.</aside>
+</section>
+
+<section class="vsa" data-visual="Balance scale, matching the FSD version.">
+<p class="kick">Vertical Slice Architecture</p><h2>What you gain, what you pay</h2>
+<div class="cols"><div class="card good"><h3>You gain</h3><ul><li>Changes stay in one folder</li><li>Features are easy to remove</li><li>Each slice is as simple as it can be</li></ul></div><div class="card bad"><h3>You pay</h3><ul><li>Some repeated code</li><li>Slices can slowly become inconsistent</li><li>Your team must write its own rules</li></ul></div></div>
+<div class="q">Two copies are fine. Share the code when they always change together, for the same reason.</div>
+<aside>[1:01] Example: if the "in stock" check is repeated in three slices and always changes in all three, extract it. Quick check: ask someone to explain VSA in one sentence. Expected: everything one user action needs, in one place.</aside>
+</section>
+
+<section data-visual="Two folder trees side by side for the same feature. Blue frame on the left, orange on the right.">
+<p class="kick">Part 3 · Compare</p><h2>Same feature, side by side</h2>
+<div class="cols"><div><h3 class="t-fsd">FSD: split by responsibility</h3><pre style="font-size:16px">pages/product/
+  ui/ProductPage.tsx
+features/add-to-cart/
+  ui/AddToCartButton.tsx
+  api/useAddToCart.ts
+entities/product/
+  model/<b>isInStock.ts</b>
+  ui/ProductInfo.tsx
+shared/ui/button/</pre><p style="margin-top:12px">Product knowledge is <b>central</b>. Every feature reuses it.</p></div>
+<div><h3 class="t-vsa">VSA: grouped by action</h3><pre style="font-size:16px">features/catalog/view-product/
+  ProductPage.tsx
+features/cart/add-to-cart/
+  AddToCart.tsx
+  useAddToCart.ts
+  addToCart.api.ts
+  <b>addToCart.rules.ts</b>
+  AddToCart.test.tsx
+shared/ui/button/</pre><p style="margin-top:12px">Each action <b>owns</b> what it needs.</p></div></div>
+<div class="q">Find the stock rule in each tree. Where it lives is the whole difference.</div>
+<aside>[1:03] Give the room 30 seconds to find it. FSD: a fact about products, one shared home. VSA: part of the action, kept with it.</aside>
+</section>
+
+<section data-visual="Three-column table, FSD in blue and VSA in orange.">
+<p class="kick">Compare</p><h2>What happens when the store changes?</h2>
+<table><tr><th>Change request</th><th class="t-fsd">FSD</th><th class="t-vsa">VSA</th></tr><tr><td>Products with fewer than 3 left count as sold out, <b>everywhere</b></td><td><b class="t-good">Easy:</b> one rule in <code>entities/product</code></td><td><b class="t-bad">Careful:</b> check each slice that has its own rule</td></tr><tr><td>Allow a gift message, <b>only</b> when adding to cart</td><td><b>Medium:</b> the feature, maybe the cart entity too</td><td><b class="t-good">Easy:</b> one folder</td></tr><tr><td>Remove coupons completely</td><td><b>Medium:</b> the feature or page, then related entity code</td><td><b class="t-good">Easy:</b> delete the slice, its export and its usage</td></tr></table>
+<div class="q">FSD makes <b>shared</b> changes cheap. VSA makes <b>local</b> changes cheap.</div>
+<aside>[1:06] Ask for a guess before discussing each row. The last line is the most useful sentence of the session for making a decision.</aside>
+</section>
+
+<section data-visual="Head-to-head table, blue against orange.">
+<p class="kick">Compare</p><h2>Summary</h2>
+<table><tr><th>Aspect</th><th class="t-fsd">FSD</th><th class="t-vsa">VSA</th></tr><tr><td>Picture</td><td>A building with floors</td><td>A food court</td></tr><tr><td>First question</td><td>What's its responsibility?</td><td>Which user action is it for?</td></tr><tr><td>Main rule</td><td>Imports only go down</td><td>Slices stay independent</td></tr><tr><td>Rules come from</td><td>A public standard</td><td>Your team</td></tr><tr><td>Main risk</td><td>Too much sorting</td><td>Too much repetition</td></tr><tr><td>How to start</td><td>App and Shared, then Pages</td><td>Move one user action</td></tr></table>
+<div class="q">They aren't enemies. Both use business names and public doors.</div>
+<aside>[1:09] An FSD feature slice is also a kind of vertical piece. The difference is that FSD decides the layers first, and VSA decides the use case first.</aside>
+</section>
+
+<section data-visual="Six item cards on the left. Reveal the answers row by row.">
+<p class="kick">Exercise 1 · 5 minutes · groups of 3-4</p><h2>Where does it go?</h2>
+<table><tr><th>Item in our store</th><th class="t-fsd">FSD</th><th class="t-vsa">VSA</th></tr><tr><td>A generic <code>Button</code></td><td class="f"><code>shared/ui</code></td><td class="f"><code>shared/ui</code></td></tr><tr><td>Product price label, shown everywhere</td><td class="f"><code>entities/product/ui</code></td><td class="f"><code>catalog</code>, exported</td></tr><tr><td>"Save to wishlist" button, on 3 pages</td><td class="f"><code>features/save-to-wishlist</code></td><td class="f"><code>wishlist/save-item</code>, exported</td></tr><tr><td>Coupon input, only on checkout</td><td class="f"><code>pages/checkout</code></td><td class="f"><code>checkout/apply-coupon</code></td></tr><tr><td>Site header with search and cart count</td><td class="f"><code>widgets/header</code></td><td class="f"><b>Debatable:</b> the app shell, combining other slices</td></tr></table>
+<aside>[1:11] Three minutes in groups, two on answers. The coupon input is the trap: it's a user action, but it's used on one page, so in FSD it can stay in the page.</aside>
+</section>
+
+<section data-visual="Code review view with four numbered imports. Reveal the verdicts on click.">
+<p class="kick">Exercise 2 · 4 minutes</p><h2>FSD code review: which imports break the rule?</h2>
+<pre><i>// 1. inside entities/product</i>
+import { AddToCartButton } from '@/features/add-to-cart'
+<i>// 2. inside pages/product</i>
+import { useAddToCart } from '@/features/add-to-cart/api/useAddToCart'
+<i>// 3. inside features/add-to-cart</i>
+import { SaveButton } from '@/features/save-to-wishlist'
+<i>// 4. inside features/add-to-cart</i>
+import { isInStock } from '@/entities/product'</pre>
+<div class="cols" style="margin-top:20px"><div><p class="f"><b class="t-bad">1. Wrong:</b> goes up a floor</p><p class="f"><b class="t-bad">2. Wrong:</b> skips the door</p></div><div><p class="f"><b class="t-bad">3. Wrong:</b> imports a neighbour</p><p class="f"><b class="t-good">4. Correct:</b> goes down, through the door</p></div></div>
+<aside>[1:16] Ask for the fix too. 1: the page places the button next to the product. 2: import from the index, or export the hook if others really need it. 3: the page shows both buttons.</aside>
+</section>
+
+<section data-visual="Three company cards. Groups vote with coloured cards: blue FSD, orange VSA, grey no change.">
+<p class="kick">Exercise 3 · 7 minutes · groups of 3-4</p><h2>You're the architect. What do you choose?</h2>
+<div class="three"><div class="card"><h3>A. Food delivery startup</h3><ul><li>4 experienced developers</li><li>Features added and removed every week</li><li>Little shared logic</li></ul></div><div class="card"><h3>B. Large marketplace</h3><ul><li>8 teams, new people every month</li><li>Product and price used on every screen</li><li>Every team works differently</li></ul></div><div class="card"><h3>C. Internal admin tool</h3><ul><li>2 developers</li><li>3 years old and stable</li><li>Small changes, few bugs</li></ul></div></div>
+<div class="card" style="margin-top:22px"><h3>Write down</h3><p><b>We choose</b> ... <b>because</b> ... <b>We accept the cost of</b> ... <b>We'd change our mind if</b> ...</p></div>
+<div class="q">"Change nothing" is a valid answer.</div>
+<aside>[1:20] Suggested answers. A: VSA, because local changes are the most common. B: FSD, because of shared concepts and the need for a standard. C: change nothing, because there's no pain to fix. Accept other answers if the group names the cost.</aside>
+</section>
+
+<section class="dark" data-visual="Dark closing slide that mirrors the title. Blue card and orange card side by side.">
+<p class="kick" style="color:#9fb0c3">Take this home</p><h2>If you remember only this</h2>
+<div class="cols" style="color:var(--ink)"><div class="card"><h3 class="t-fsd">FSD: a building with floors</h3><p>Standard layers. Imports only go down.</p><p><b>Choose it when</b> many people share many concepts and need one standard.</p></div><div class="card"><h3 class="t-vsa">VSA: a food court</h3><p>Everything one user action needs, in one place.</p><p><b>Choose it when</b> features are independent and change often.</p></div></div>
+<p class="big" style="margin-top:32px"><b>In your next code review, ask:</b></p>
+<ul><li>If this changes, what else breaks?</li><li>Would a new person find it?</li><li>Would a product manager recognize the name?</li><li>If we stop here, is the project still in a good state?</li></ul>
+<aside>[1:27] End by asking two people to explain FSD and VSA in one sentence each. Sources: feature-sliced.design (overview, layers, public API) and jimmybogard.com/vertical-slice-architecture. The building, food court and cake pictures are ours.</aside>
+</section>
+
+
+</main>
+<nav id="chrome" aria-label="Slide controls"><div id="progress"></div><span id="counter">1 / 35</span><div id="controls"><span class="hint">← → Navigate · N Speaker notes</span><button id="prev" type="button" aria-label="Previous slide">←</button><button id="next" type="button" aria-label="Next slide">Next →</button></div></nav>
+
+<script>
+(()=>{const slides=[...document.querySelectorAll('#deck section')];slides.forEach(s=>{const blocks=[...s.querySelectorAll('pre')];if(!blocks.length)return;s.classList.add('has-code');const total=blocks.reduce((n,p)=>n+p.textContent.split('\n').length,0);const longest=Math.max(0,...blocks.map(p=>p.textContent.split('\n').length));if(total>=20||longest>=16)s.classList.add('code-dense')});let current=0;const progress=document.getElementById('progress'),counter=document.getElementById('counter'),prev=document.getElementById('prev'),next=document.getElementById('next');function show(n){current=Math.max(0,Math.min(slides.length-1,n));slides.forEach((s,i)=>s.classList.toggle('active',i===current));progress.style.width=((current+1)/slides.length*100)+'%';counter.textContent=(current+1)+' / '+slides.length;prev.disabled=current===0;next.disabled=current===slides.length-1;document.title=(current+1)+'/'+slides.length+' · Frontend System Design';}function notes(){document.body.classList.toggle('show-notes')}prev.addEventListener('click',()=>show(current-1));next.addEventListener('click',()=>show(current+1));document.addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();show(current+1)}else if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();show(current-1)}else if(e.key==='Home')show(0);else if(e.key==='End')show(slides.length-1);else if(e.key.toLowerCase()==='n')notes();});let x=null;document.addEventListener('touchstart',e=>x=e.changedTouches[0].clientX,{passive:true});document.addEventListener('touchend',e=>{if(x===null)return;const d=e.changedTouches[0].clientX-x;if(Math.abs(d)>55)show(current+(d<0?1:-1));x=null},{passive:true});show(0);})();
+</script>
+
+</body>
+</html>
